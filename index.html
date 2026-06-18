@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fabric Outsourcing Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F5F0E6;
+    --paper-dark:#EAE2CF;
+    --card:#FBF8F1;
+    --rule:#C7CCB8;
+    --rule-soft:#DCDFCF;
+    --ink-maroon:#7A2A2A;
+    --ink-maroon-dim:#9A4A45;
+    --ink-navy:#28344D;
+    --text:#2B2620;
+    --text-dim:#6B6354;
+    --pending:#B5571F;
+    --partial:#8A6D1B;
+    --complete:#3F6B4A;
+    --shadow:0 1px 2px rgba(43,38,32,0.08), 0 4px 14px rgba(43,38,32,0.06);
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--text);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  h1,h2,h3,.serif{
+    font-family:'Source Serif 4',Georgia,'Times New Roman',serif;
+    color:var(--text);
+    margin:0;
+  }
+  .mono{font-family:'IBM Plex Mono',monospace;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;}
+  a{color:var(--ink-navy);}
+
+  /* ---------- Layout shell ---------- */
+  #app{max-width:1180px;margin:0 auto;padding:0 18px 60px;}
+  .topbar{
+    padding:22px 0 0;
+    display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;
+    gap:14px;
+    border-bottom:3px solid var(--ink-maroon);
+  }
+  .brand{display:flex;flex-direction:column;gap:2px;}
+  .brand h1{font-size:26px;font-weight:600;letter-spacing:.2px;}
+  .brand .sub{font-size:12.5px;color:var(--text-dim);letter-spacing:.3px;}
+  .brand .sub button{background:none;border:none;color:var(--ink-navy);text-decoration:underline;font-size:12.5px;padding:0;}
+
+  .tabs-row{display:flex;align-items:flex-end;gap:6px;flex-wrap:wrap;}
+  .tab{
+    position:relative;
+    background:var(--card);
+    border:1px solid var(--rule);
+    border-bottom:none;
+    border-radius:8px 8px 0 0;
+    padding:9px 16px 10px;
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--text-dim);
+    transform:translateY(4px) rotate(-0.4deg);
+    box-shadow:var(--shadow);
+    transition:transform .15s ease, color .15s ease;
+  }
+  .tab:nth-child(odd){transform:translateY(4px) rotate(0.5deg);}
+  .tab:hover{color:var(--text);}
+  .tab.active{
+    background:var(--ink-maroon);
+    color:#F7EFE4;
+    transform:translateY(0) rotate(0deg);
+    border-color:var(--ink-maroon);
+    z-index:2;
+  }
+  .tab.add-tab{color:var(--ink-navy);font-weight:700;border-style:dashed;}
+  .tab.dashboard-tab.active{background:var(--ink-navy);border-color:var(--ink-navy);}
+
+  main{padding-top:22px;}
+
+  /* ---------- Cards / summary ---------- */
+  .cards-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:22px;}
+  .card{
+    background:var(--card);border:1px solid var(--rule-soft);border-radius:var(--radius);
+    padding:14px 16px;box-shadow:var(--shadow);
+    border-top:3px solid var(--ink-maroon);
+  }
+  .card .label{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--text-dim);font-weight:600;}
+  .card .value{font-family:'IBM Plex Mono',monospace;font-size:24px;font-weight:600;margin-top:4px;}
+  .card .value small{font-size:13px;font-weight:500;color:var(--text-dim);}
+
+  section.block{margin-bottom:28px;}
+  .block-title{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px;}
+  .block-title h2{font-size:17px;font-weight:600;}
+  .block-title .hint{font-size:12px;color:var(--text-dim);}
+
+  /* ---------- Filter bar ---------- */
+  .filter-bar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;
+    background:var(--paper-dark);border:1px solid var(--rule-soft);border-radius:var(--radius);
+    padding:12px 14px;margin-bottom:14px;
+  }
+  .field{display:flex;flex-direction:column;gap:3px;}
+  .field label{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--text-dim);font-weight:600;}
+  .field input,.field select{
+    border:none;border-bottom:1.5px solid var(--rule);background:transparent;
+    padding:5px 2px;font-size:13.5px;color:var(--text);min-width:120px;
+  }
+  .field input:focus,.field select:focus{outline:none;border-bottom-color:var(--ink-maroon);}
+  .btn{
+    border-radius:7px;border:1px solid var(--rule);background:var(--card);
+    padding:8px 14px;font-size:13px;font-weight:600;color:var(--text);
+  }
+  .btn:hover{border-color:var(--ink-maroon);color:var(--ink-maroon);}
+  .btn.primary{background:var(--ink-maroon);border-color:var(--ink-maroon);color:#F7EFE4;}
+  .btn.primary:hover{background:var(--ink-maroon-dim);color:#fff;}
+  .btn.ghost{background:transparent;border-color:transparent;color:var(--ink-navy);}
+  .btn.small{padding:4px 9px;font-size:12px;}
+  .btn:focus-visible, .tab:focus-visible, input:focus-visible, select:focus-visible{outline:2px solid var(--ink-navy);outline-offset:2px;}
+
+  /* ---------- Table ---------- */
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);}
+  thead th{
+    text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;
+    color:var(--text-dim);font-weight:700;padding:10px 10px;border-bottom:2px solid var(--ink-maroon);
+    background:var(--paper-dark);white-space:nowrap;
+  }
+  tbody td{padding:10px 10px;font-size:13.5px;border-bottom:1px solid var(--rule-soft);vertical-align:top;}
+  tbody tr.tx-row:hover{background:rgba(122,42,42,0.04);}
+  tbody tr.tx-row{cursor:pointer;}
+  .num{font-family:'IBM Plex Mono',monospace;text-align:right;}
+  .status-pill{
+    display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;
+    letter-spacing:.3px;
+  }
+  .status-pill.Pending{background:rgba(181,87,31,0.13);color:var(--pending);}
+  .status-pill.Partial{background:rgba(138,109,27,0.13);color:var(--partial);}
+  .status-pill.Complete{background:rgba(63,107,74,0.13);color:var(--complete);}
+  .receipt-row td{background:var(--paper-dark);padding:8px 10px 8px 34px;font-size:12.5px;}
+  .receipt-line{display:flex;gap:14px;padding:4px 0;border-bottom:1px dashed var(--rule-soft);flex-wrap:wrap;align-items:center;}
+  .receipt-line:last-child{border-bottom:none;}
+  .muted{color:var(--text-dim);}
+  .empty-state{
+    text-align:center;padding:50px 20px;color:var(--text-dim);background:var(--card);
+    border-radius:var(--radius);border:1px dashed var(--rule);
+  }
+  .empty-state h3{margin-bottom:6px;color:var(--text);}
+
+  /* ---------- Aging bars ---------- */
+  .aging-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;}
+  .aging-bar-row .lbl{width:90px;flex:0 0 90px;color:var(--text-dim);font-weight:600;}
+  .aging-bar-track{flex:1;background:var(--paper-dark);border-radius:6px;height:18px;overflow:hidden;}
+  .aging-bar-fill{height:100%;background:var(--ink-maroon);border-radius:6px;transition:width .3s ease;}
+  .aging-bar-row .ct{width:70px;flex:0 0 70px;text-align:right;font-family:'IBM Plex Mono',monospace;}
+
+  /* ---------- Modal ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(43,38,32,0.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50;}
+  .overlay[hidden]{display:none;}
+  .modal{background:var(--card);border-radius:14px;padding:22px 24px;max-width:460px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,0.25);max-height:88vh;overflow:auto;}
+  .modal h2{font-size:18px;margin-bottom:14px;}
+  .modal .field{margin-bottom:12px;width:100%;}
+  .modal .field input,.modal .field select,.modal .field textarea{border:1px solid var(--rule);border-radius:7px;padding:8px 10px;width:100%;}
+  .modal .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+  /* ---------- Toast ---------- */
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);z-index:100;opacity:0;transition:opacity .25s ease;pointer-events:none;}
+  #toast.show{opacity:1;}
+  #toast.error{background:var(--pending);}
+
+  .top-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  footer.note{margin-top:30px;font-size:11.5px;color:var(--text-dim);text-align:center;}
+
+  @media (max-width:680px){
+    .brand h1{font-size:21px;}
+    thead{display:none;}
+    table,tbody,tr,td{display:block;width:100%;}
+    tbody tr.tx-row{border:1px solid var(--rule-soft);border-radius:8px;margin-bottom:8px;padding:6px 4px;}
+    tbody td{border-bottom:none;padding:4px 8px;}
+    tbody td::before{content:attr(data-label);display:block;font-size:10px;text-transform:uppercase;color:var(--text-dim);font-weight:700;margin-bottom:1px;}
+    .num{text-align:left;}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <h1 id="brandName">Fabric Outsourcing Ledger</h1>
+      <div class="sub" id="brandSub">Connecting to your ledger… <button id="openSettingsLink">Settings</button></div>
+    </div>
+    <div class="tabs-row" id="tabsRow"></div>
+  </div>
+
+  <main id="viewContainer">
+    <div class="empty-state"><h3>Loading…</h3></div>
+  </main>
+
+  <footer class="note">Data is stored in your own Google Sheet. Use Settings to change the connection, business name, or PIN.</footer>
+</div>
+
+<div id="toast"></div>
+
+<!-- ============ Settings modal ============ -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="modal">
+    <h2>Settings</h2>
+    <div class="field">
+      <label for="setBusinessName">Business name</label>
+      <input id="setBusinessName" type="text" placeholder="e.g. Aarav Textiles" />
+    </div>
+    <div class="field">
+      <label for="setApiUrl">Apps Script Web App URL</label>
+      <input id="setApiUrl" type="text" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <div class="field">
+      <label for="setPin">PIN</label>
+      <input id="setPin" type="password" placeholder="The PIN set inside Code.gs" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="settingsCancel">Cancel</button>
+      <button class="btn primary" id="settingsSave">Save &amp; connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Add outsourcer modal ============ -->
+<div class="overlay" id="outsourcerOverlay" hidden>
+  <div class="modal">
+    <h2>Add outsourcer</h2>
+    <div class="field">
+      <label for="newOutName">Name</label>
+      <input id="newOutName" type="text" placeholder="e.g. Rehmat Print" />
+    </div>
+    <div class="field">
+      <label for="newOutContact">Contact (optional)</label>
+      <input id="newOutContact" type="text" placeholder="Phone / address" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="outsourcerCancel">Cancel</button>
+      <button class="btn primary" id="outsourcerSave">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Add / edit transaction modal ============ -->
+<div class="overlay" id="txOverlay" hidden>
+  <div class="modal">
+    <h2 id="txModalTitle">Send fabric for printing</h2>
+    <input type="hidden" id="txId" />
+    <div class="row2">
+      <div class="field">
+        <label for="txDateSent">Date sent</label>
+        <input id="txDateSent" type="date" />
+      </div>
+      <div class="field">
+        <label for="txChallanNo">Challan no.</label>
+        <input id="txChallanNo" type="text" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="txItem">Item / design description</label>
+      <input id="txItem" type="text" placeholder="e.g. Batik floral, 60x60 count" />
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="txSuitSent">Suit qty sent</label>
+        <input id="txSuitSent" type="number" min="0" step="1" value="0" />
+      </div>
+      <div class="field">
+        <label for="txTakaSent">Taka qty sent</label>
+        <input id="txTakaSent" type="number" min="0" step="1" value="0" />
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="txCancel">Cancel</button>
+      <button class="btn primary" id="txSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Add receipt modal ============ -->
+<div class="overlay" id="rcptOverlay" hidden>
+  <div class="modal">
+    <h2>Record fabric received</h2>
+    <input type="hidden" id="rcptTxId" />
+    <div id="rcptOutstandingNote" class="field muted" style="font-size:12.5px;"></div>
+    <div class="row2">
+      <div class="field">
+        <label for="rcptDate">Date received</label>
+        <input id="rcptDate" type="date" />
+      </div>
+      <div class="field">
+        <label for="rcptBillNo">Bill no.</label>
+        <input id="rcptBillNo" type="text" />
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="rcptSuit">Suit qty received now</label>
+        <input id="rcptSuit" type="number" min="0" step="1" value="0" />
+      </div>
+      <div class="field">
+        <label for="rcptTaka">Taka qty received now</label>
+        <input id="rcptTaka" type="number" min="0" step="1" value="0" />
+      </div>
+    </div>
+    <div class="field">
+      <label for="rcptRemarks">Remarks (optional)</label>
+      <input id="rcptRemarks" type="text" placeholder="e.g. 2 pieces short, colour mismatch on 1" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="rcptCancel">Cancel</button>
+      <button class="btn primary" id="rcptSave">Save receipt</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   FABRIC OUTSOURCING LEDGER — FRONTEND
+   A single static file. No build step. Talks to a Google Apps Script
+   Web App (see Code.gs) which reads/writes a Google Sheet.
+   ===================================================================== */
+
+const LS_KEYS = { apiUrl:'fl_api_url', pin:'fl_pin', name:'fl_business_name', cache:'fl_cache' };
+
+let SETTINGS = {
+  apiUrl: localStorage.getItem(LS_KEYS.apiUrl) || '',
+  pin: localStorage.getItem(LS_KEYS.pin) || '',
+  businessName: localStorage.getItem(LS_KEYS.name) || 'Fabric Outsourcing Ledger'
+};
+
+let DB = { outsourcers: [], transactions: [], receipts: [] };
+let activeView = 'dashboard'; // 'dashboard' or outsourcerId
+let filters = { item:'', ref:'', dateFrom:'', dateTo:'', status:'all' };
+let expandedRows = new Set();
+
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+/* ---------------------- Toast ---------------------- */
+let toastTimer;
+function toast(msg, isError){
+  const el = $('#toast');
+  el.textContent = msg;
+  el.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> el.className = '', 2800);
+}
+
+/* ---------------------- Date helpers ---------------------- */
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+function fmtDate(iso){
+  if(!iso) return '—';
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+}
+function daysBetween(a,b){
+  return Math.floor((b - a) / 86400000);
+}
+
+/* ---------------------- API ---------------------- */
+async function apiGet(){
+  const url = SETTINGS.apiUrl + '?pin=' + encodeURIComponent(SETTINGS.pin) + '&t=' + Date.now();
+  const res = await fetch(url);
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error || 'Failed to load data');
+  return json;
+}
+async function apiPost(action, payload){
+  const res = await fetch(SETTINGS.apiUrl, {
+    method:'POST',
+    headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+    body: JSON.stringify({ pin: SETTINGS.pin, action, payload })
+  });
+  const json = await res.json();
+  if(!json.ok) throw new Error(json.error || 'Request failed');
+  return json.result;
+}
+
+async function loadData(showLoading){
+  if(!SETTINGS.apiUrl || !SETTINGS.pin){
+    renderConnectPrompt();
+    return;
+  }
+  if(showLoading){
+    $('#viewContainer').innerHTML = '<div class="empty-state"><h3>Loading your ledger…</h3></div>';
+  }
+  try{
+    const json = await apiGet();
+    DB = { outsourcers: json.outsourcers||[], transactions: json.transactions||[], receipts: json.receipts||[] };
+    localStorage.setItem(LS_KEYS.cache, JSON.stringify(DB));
+    $('#brandSub').innerHTML = 'Connected · last synced ' + new Date().toLocaleTimeString('en-IN') + ' &nbsp;<button id="openSettingsLink">Settings</button>';
+    bindSettingsLink();
+    renderAll();
+  }catch(err){
+    const cached = localStorage.getItem(LS_KEYS.cache);
+    if(cached){
+      DB = JSON.parse(cached);
+      toast('Offline — showing last saved data', true);
+      renderAll();
+    }else{
+      $('#viewContainer').innerHTML = '<div class="empty-state"><h3>Could not connect</h3><p>'+escapeHtml(err.message)+'</p><p class="muted">Check the URL and PIN in Settings.</p></div>';
+    }
+  }
+}
+
+function renderConnectPrompt(){
+  $('#viewContainer').innerHTML = `
+    <div class="empty-state">
+      <h3>Connect your ledger</h3>
+      <p>Paste the Apps Script Web App URL and PIN from your setup to get started.</p>
+      <button class="btn primary" id="connectNowBtn">Open Settings</button>
+    </div>`;
+  $('#connectNowBtn').addEventListener('click', openSettings);
+}
+
+/* ---------------------- Derived data ---------------------- */
+function txDerived(tx){
+  const rcpts = DB.receipts.filter(r => r.transactionId === tx.id)
+    .sort((a,b)=> new Date(a.dateRecd) - new Date(b.dateRecd));
+  const suitRecd = rcpts.reduce((s,r)=> s + Number(r.suitRecd||0), 0);
+  const takaRecd = rcpts.reduce((s,r)=> s + Number(r.takaRecd||0), 0);
+  const suitSent = Number(tx.suitSent||0);
+  const takaSent = Number(tx.takaSent||0);
+  const suitBal = suitSent - suitRecd;
+  const takaBal = takaSent - takaRecd;
+  let status = 'Pending';
+  if(suitRecd===0 && takaRecd===0) status = 'Pending';
+  else if(suitBal<=0 && takaBal<=0) status = 'Complete';
+  else status = 'Partial';
+  const lastReceiptDate = rcpts.length ? rcpts[rcpts.length-1].dateRecd : null;
+  const daysSinceSent = daysBetween(new Date(tx.dateSent), new Date());
+  return { rcpts, suitRecd, takaRecd, suitBal, takaBal, status, lastReceiptDate, daysSinceSent };
+}
+
+function outsourcerName(id){
+  const o = DB.outsourcers.find(o=>o.id===id);
+  return o ? o.name : '(unknown)';
+}
+
+function allTxWithMeta(){
+  return DB.transactions.map(tx => ({ tx, d: txDerived(tx) }));
+}
+
+/* ---------------------- Tabs ---------------------- */
+function renderTabs(){
+  const row = $('#tabsRow');
+  let html = `<button class="tab dashboard-tab ${activeView==='dashboard'?'active':''}" data-view="dashboard">Dashboard</button>`;
+  DB.outsourcers.forEach(o=>{
+    html += `<button class="tab ${activeView===o.id?'active':''}" data-view="${o.id}">${escapeHtml(o.name)}</button>`;
+  });
+  html += `<button class="tab add-tab" id="addOutsourcerTab">+ Outsourcer</button>`;
+  row.innerHTML = html;
+  $$('.tab[data-view]').forEach(b=> b.addEventListener('click', ()=>{ activeView = b.dataset.view; expandedRows.clear(); renderAll(); }));
+  $('#addOutsourcerTab').addEventListener('click', openOutsourcerModal);
+}
+
+/* ---------------------- Dashboard ---------------------- */
+function renderDashboard(){
+  const items = allTxWithMeta();
+  const open = items.filter(x => x.d.suitBal>0 || x.d.takaBal>0);
+  const totalSuitPending = open.reduce((s,x)=> s + Math.max(0,x.d.suitBal), 0);
+  const totalTakaPending = open.reduce((s,x)=> s + Math.max(0,x.d.takaBal), 0);
+  const oldest = open.slice().sort((a,b)=> b.d.daysSinceSent - a.d.daysSinceSent)[0];
+
+  // per-outsourcer summary
+  const perOut = DB.outsourcers.map(o=>{
+    const txs = items.filter(x=> x.tx.outsourcerId===o.id);
+    const suitSent = txs.reduce((s,x)=> s+Number(x.tx.suitSent||0),0);
+    const takaSent = txs.reduce((s,x)=> s+Number(x.tx.takaSent||0),0);
+    const suitRecd = txs.reduce((s,x)=> s+x.d.suitRecd,0);
+    const takaRecd = txs.reduce((s,x)=> s+x.d.takaRecd,0);
+    const pendingTx = txs.filter(x=> x.d.suitBal>0||x.d.takaBal>0);
+    const oldestPendingDays = pendingTx.length ? Math.max(...pendingTx.map(x=>x.d.daysSinceSent)) : null;
+    return { o, suitSent, takaSent, suitRecd, takaRecd,
+      suitBal: suitSent-suitRecd, takaBal: takaSent-takaRecd,
+      pendingCount: pendingTx.length, oldestPendingDays };
+  }).sort((a,b)=> (b.suitBal+b.takaBal) - (a.suitBal+a.takaBal));
+
+  // aging buckets (by days since sent, only open balance items)
+  const buckets = [
+    {label:'0–7 days', min:0, max:7, count:0},
+    {label:'8–15 days', min:8, max:15, count:0},
+    {label:'16–30 days', min:16, max:30, count:0},
+    {label:'31+ days', min:31, max:Infinity, count:0}
+  ];
+  open.forEach(x=>{
+    const b = buckets.find(b=> x.d.daysSinceSent>=b.min && x.d.daysSinceSent<=b.max);
+    if(b) b.count++;
+  });
+  const maxBucket = Math.max(1, ...buckets.map(b=>b.count));
+
+  let html = `
+  <div class="cards-row">
+    <div class="card"><div class="label">Pending Suit</div><div class="value">${totalSuitPending}</div></div>
+    <div class="card"><div class="label">Pending Taka</div><div class="value">${totalTakaPending}</div></div>
+    <div class="card"><div class="label">Open Challans</div><div class="value">${open.length} <small>of ${items.length}</small></div></div>
+    <div class="card"><div class="label">Oldest Pending</div><div class="value">${oldest? oldest.d.daysSinceSent+'d' : '—'}</div></div>
+  </div>`;
+
+  if(DB.outsourcers.length===0){
+    html += `<div class="empty-state"><h3>No outsourcers yet</h3><p>Add your first printer/outsourcer to start recording challans.</p>
+      <button class="btn primary" id="dashAddOutsourcer">+ Add outsourcer</button></div>`;
+  }else{
+    html += `<section class="block">
+      <div class="block-title"><h2>Balance by outsourcer</h2><span class="hint">Suit / Taka still with them</span></div>
+      <table><thead><tr><th>Outsourcer</th><th>Sent (Suit/Taka)</th><th>Received (Suit/Taka)</th><th>Balance (Suit/Taka)</th><th>Open challans</th><th>Oldest pending</th></tr></thead><tbody>`;
+    perOut.forEach(p=>{
+      html += `<tr class="tx-row" data-goto="${p.o.id}">
+        <td data-label="Outsourcer"><strong>${escapeHtml(p.o.name)}</strong></td>
+        <td data-label="Sent" class="num">${p.suitSent} / ${p.takaSent}</td>
+        <td data-label="Received" class="num">${p.suitRecd} / ${p.takaRecd}</td>
+        <td data-label="Balance" class="num"><strong>${p.suitBal} / ${p.takaBal}</strong></td>
+        <td data-label="Open challans" class="num">${p.pendingCount}</td>
+        <td data-label="Oldest pending" class="num">${p.oldestPendingDays!==null? p.oldestPendingDays+'d' : '—'}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></section>`;
+
+    html += `<section class="block">
+      <div class="block-title"><h2>Aging of pending challans</h2><span class="hint">Days since fabric was sent</span></div>
+      <div>`;
+    buckets.forEach(b=>{
+      html += `<div class="aging-bar-row"><div class="lbl">${b.label}</div>
+        <div class="aging-bar-track"><div class="aging-bar-fill" style="width:${(b.count/maxBucket*100)}%"></div></div>
+        <div class="ct">${b.count}</div></div>`;
+    });
+    html += `</div></section>`;
+
+    html += renderSearchSection(items);
+  }
+
+  $('#viewContainer').innerHTML = html;
+  $$('[data-goto]').forEach(el=> el.addEventListener('click', ()=>{ activeView = el.dataset.goto; renderAll(); }));
+  const addBtn = $('#dashAddOutsourcer'); if(addBtn) addBtn.addEventListener('click', openOutsourcerModal);
+  bindSearchSection(items);
+}
+
+function renderSearchSection(allItems){
+  return `<section class="block">
+    <div class="block-title"><h2>Search across all outsourcers</h2><span class="hint">By item, challan/bill no., or date</span></div>
+    <div class="filter-bar">
+      <div class="field"><label>Item contains</label><input id="gItem" type="text" placeholder="e.g. batik" /></div>
+      <div class="field"><label>Challan / bill no.</label><input id="gRef" type="text" /></div>
+      <div class="field"><label>Sent from</label><input id="gFrom" type="date" /></div>
+      <div class="field"><label>Sent to</label><input id="gTo" type="date" /></div>
+      <div class="field"><label>Status</label>
+        <select id="gStatus"><option value="all">All</option><option value="Pending">Pending</option><option value="Partial">Partial</option><option value="Complete">Complete</option></select>
+      </div>
+      <button class="btn" id="gSearchBtn">Search</button>
+      <button class="btn ghost" id="gClearBtn">Clear</button>
+    </div>
+    <div id="gResults"></div>
+  </section>`;
+}
+
+function bindSearchSection(allItems){
+  const btn = $('#gSearchBtn'); if(!btn) return;
+  const run = ()=>{
+    const item = $('#gItem').value.trim().toLowerCase();
+    const ref = $('#gRef').value.trim().toLowerCase();
+    const from = $('#gFrom').value;
+    const to = $('#gTo').value;
+    const status = $('#gStatus').value;
+    const results = allItems.filter(x=>{
+      if(item && !(x.tx.item||'').toLowerCase().includes(item)) return false;
+      if(ref){
+        const inChallan = (x.tx.challanNo||'').toLowerCase().includes(ref);
+        const inBill = x.d.rcpts.some(r=> (r.billNo||'').toLowerCase().includes(ref));
+        if(!inChallan && !inBill) return false;
+      }
+      if(from && x.tx.dateSent < from) return false;
+      if(to && x.tx.dateSent > to) return false;
+      if(status!=='all' && x.d.status!==status) return false;
+      return true;
+    });
+    const box = $('#gResults');
+    if(results.length===0){ box.innerHTML = '<p class="muted" style="margin-top:10px;">No matches.</p>'; return; }
+    let html = `<table style="margin-top:10px;"><thead><tr><th>Outsourcer</th><th>Date sent</th><th>Challan</th><th>Item</th><th>Sent S/T</th><th>Recd S/T</th><th>Bal S/T</th><th>Status</th></tr></thead><tbody>`;
+    results.forEach(x=>{
+      html += `<tr class="tx-row" data-goto="${x.tx.outsourcerId}">
+        <td data-label="Outsourcer">${escapeHtml(outsourcerName(x.tx.outsourcerId))}</td>
+        <td data-label="Date sent">${fmtDate(x.tx.dateSent)}</td>
+        <td data-label="Challan">${escapeHtml(x.tx.challanNo||'—')}</td>
+        <td data-label="Item">${escapeHtml(x.tx.item||'—')}</td>
+        <td data-label="Sent" class="num">${x.tx.suitSent||0} / ${x.tx.takaSent||0}</td>
+        <td data-label="Received" class="num">${x.d.suitRecd} / ${x.d.takaRecd}</td>
+        <td data-label="Balance" class="num">${x.d.suitBal} / ${x.d.takaBal}</td>
+        <td data-label="Status"><span class="status-pill ${x.d.status}">${x.d.status}</span></td>
+      </tr>`;
+    });
+    html += `</tbody></table>
+      <button class="btn small" id="gExportBtn" style="margin-top:8px;">Export these results to CSV</button>`;
+    box.innerHTML = html;
+    $$('[data-goto]').forEach(el=> el.addEventListener('click', ()=>{ activeView = el.dataset.goto; renderAll(); }));
+    $('#gExportBtn').addEventListener('click', ()=> exportTxToCSV(results, 'search-results.csv'));
+  };
+  btn.addEventListener('click', run);
+  $('#gClearBtn').addEventListener('click', ()=>{ $$('#gItem,#gRef,#gFrom,#gTo').forEach(i=>i.value=''); $('#gStatus').value='all'; $('#gResults').innerHTML=''; });
+}
+
+/* ---------------------- Outsourcer detail view ---------------------- */
+function renderOutsourcerView(outId){
+  const o = DB.outsourcers.find(x=>x.id===outId);
+  if(!o){ activeView='dashboard'; renderDashboard(); return; }
+  let items = allTxWithMeta().filter(x=> x.tx.outsourcerId===outId);
+
+  // apply filters
+  items = items.filter(x=>{
+    if(filters.item && !(x.tx.item||'').toLowerCase().includes(filters.item.toLowerCase())) return false;
+    if(filters.ref){
+      const f = filters.ref.toLowerCase();
+      const inChallan = (x.tx.challanNo||'').toLowerCase().includes(f);
+      const inBill = x.d.rcpts.some(r=>(r.billNo||'').toLowerCase().includes(f));
+      if(!inChallan && !inBill) return false;
+    }
+    if(filters.dateFrom && x.tx.dateSent < filters.dateFrom) return false;
+    if(filters.dateTo && x.tx.dateSent > filters.dateTo) return false;
+    if(filters.status!=='all' && x.d.status!==filters.status) return false;
+    return true;
+  });
+  items.sort((a,b)=> new Date(b.tx.dateSent) - new Date(a.tx.dateSent));
+
+  const suitSentTot = items.reduce((s,x)=>s+Number(x.tx.suitSent||0),0);
+  const takaSentTot = items.reduce((s,x)=>s+Number(x.tx.takaSent||0),0);
+  const suitBalTot = items.reduce((s,x)=>s+Math.max(0,x.d.suitBal),0);
+  const takaBalTot = items.reduce((s,x)=>s+Math.max(0,x.d.takaBal),0);
+
+  let html = `
+  <div class="cards-row">
+    <div class="card"><div class="label">Filtered challans</div><div class="value">${items.length}</div></div>
+    <div class="card"><div class="label">Sent (Suit/Taka)</div><div class="value">${suitSentTot} / ${takaSentTot}</div></div>
+    <div class="card"><div class="label">Balance (Suit/Taka)</div><div class="value">${suitBalTot} / ${takaBalTot}</div></div>
+    <div class="card"><div class="label">Outsourcer</div><div class="value" style="font-size:16px;">${escapeHtml(o.name)}</div></div>
+  </div>
+
+  <div class="top-actions" style="margin-bottom:14px;">
+    <button class="btn primary" id="newTxBtn">+ Send fabric (new challan)</button>
+    <button class="btn" id="exportOutBtn">Export to CSV</button>
+    <button class="btn ghost" id="deleteOutBtn" style="margin-left:auto;color:var(--pending);">Delete this outsourcer</button>
+  </div>
+
+  <div class="filter-bar">
+    <div class="field"><label>Item contains</label><input id="fItem" type="text" value="${escapeHtml(filters.item)}" /></div>
+    <div class="field"><label>Challan / bill no.</label><input id="fRef" type="text" value="${escapeHtml(filters.ref)}" /></div>
+    <div class="field"><label>Sent from</label><input id="fFrom" type="date" value="${filters.dateFrom}" /></div>
+    <div class="field"><label>Sent to</label><input id="fTo" type="date" value="${filters.dateTo}" /></div>
+    <div class="field"><label>Status</label>
+      <select id="fStatus">
+        <option value="all">All</option>
+        <option value="Pending">Pending</option>
+        <option value="Partial">Partial</option>
+        <option value="Complete">Complete</option>
+      </select>
+    </div>
+    <button class="btn" id="applyFilterBtn">Apply</button>
+    <button class="btn ghost" id="clearFilterBtn">Clear</button>
+  </div>`;
+
+  if(items.length===0){
+    html += `<div class="empty-state"><h3>No challans match</h3><p>Try clearing filters, or record your first challan for ${escapeHtml(o.name)}.</p></div>`;
+  }else{
+    html += `<table><thead><tr>
+      <th></th><th>Date sent</th><th>Challan</th><th>Item</th><th>Suit sent</th><th>Taka sent</th>
+      <th>Suit recd</th><th>Taka recd</th><th>Balance S/T</th><th>Status</th><th>Last receipt</th><th></th>
+    </tr></thead><tbody>`;
+    items.forEach(x=>{
+      const expanded = expandedRows.has(x.tx.id);
+      html += `<tr class="tx-row" data-tx="${x.tx.id}">
+        <td>${expanded?'▾':'▸'}</td>
+        <td data-label="Date sent">${fmtDate(x.tx.dateSent)} <span class="muted">(${x.d.daysSinceSent}d ago)</span></td>
+        <td data-label="Challan">${escapeHtml(x.tx.challanNo||'—')}</td>
+        <td data-label="Item">${escapeHtml(x.tx.item||'—')}</td>
+        <td data-label="Suit sent" class="num">${x.tx.suitSent||0}</td>
+        <td data-label="Taka sent" class="num">${x.tx.takaSent||0}</td>
+        <td data-label="Suit recd" class="num">${x.d.suitRecd}</td>
+        <td data-label="Taka recd" class="num">${x.d.takaRecd}</td>
+        <td data-label="Balance" class="num"><strong>${x.d.suitBal} / ${x.d.takaBal}</strong></td>
+        <td data-label="Status"><span class="status-pill ${x.d.status}">${x.d.status}</span></td>
+        <td data-label="Last receipt">${x.d.lastReceiptDate? fmtDate(x.d.lastReceiptDate): '—'}</td>
+        <td><button class="btn small edit-tx-btn" data-tx="${x.tx.id}">Edit</button></td>
+      </tr>`;
+      if(expanded){
+        html += `<tr class="receipt-row"><td colspan="12">`;
+        if(x.d.rcpts.length){
+          x.d.rcpts.forEach(r=>{
+            html += `<div class="receipt-line">
+              <span>${fmtDate(r.dateRecd)}</span>
+              <span class="muted">Bill ${escapeHtml(r.billNo||'—')}</span>
+              <span class="num">Suit ${r.suitRecd||0}</span>
+              <span class="num">Taka ${r.takaRecd||0}</span>
+              ${r.remarks? '<span class="muted">'+escapeHtml(r.remarks)+'</span>' : ''}
+              <button class="btn small ghost del-rcpt-btn" data-rcpt="${r.id}" data-tx="${x.tx.id}" style="color:var(--pending);">Remove</button>
+            </div>`;
+          });
+        }else{
+          html += `<div class="muted">No receipts recorded yet.</div>`;
+        }
+        html += `<button class="btn small primary add-rcpt-btn" data-tx="${x.tx.id}" data-bal-suit="${x.d.suitBal}" data-bal-taka="${x.d.takaBal}" style="margin-top:8px;">+ Record receipt</button>
+          <button class="btn small ghost del-tx-btn" data-tx="${x.tx.id}" style="color:var(--pending);">Delete challan</button>
+        </td></tr>`;
+      }
+    });
+    html += `</tbody></table>`;
+  }
+
+  $('#viewContainer').innerHTML = html;
+  bindOutsourcerViewEvents(o, items);
+}
+
+function bindOutsourcerViewEvents(o, items){
+  $('#newTxBtn').addEventListener('click', ()=> openTxModal(o.id));
+  $('#exportOutBtn').addEventListener('click', ()=> exportTxToCSV(items, (o.name||'outsourcer')+'.csv'));
+  $('#deleteOutBtn').addEventListener('click', async ()=>{
+    if(!confirm('Delete "'+o.name+'" and ALL its challans and receipts? This cannot be undone.')) return;
+    try{ await apiPost('deleteOutsourcer', {id:o.id}); toast('Outsourcer deleted'); activeView='dashboard'; await loadData(); }
+    catch(e){ toast(e.message, true); }
+  });
+  $('#applyFilterBtn').addEventListener('click', ()=>{
+    filters.item = $('#fItem').value; filters.ref = $('#fRef').value;
+    filters.dateFrom = $('#fFrom').value; filters.dateTo = $('#fTo').value; filters.status = $('#fStatus').value;
+    renderAll();
+  });
+  $('#clearFilterBtn').addEventListener('click', ()=>{
+    filters = { item:'', ref:'', dateFrom:'', dateTo:'', status:'all' }; renderAll();
+  });
+  $('#fStatus').value = filters.status;
+
+  $$('.tx-row[data-tx]').forEach(row=>{
+    row.addEventListener('click', (e)=>{
+      if(e.target.closest('button')) return;
+      const id = row.dataset.tx;
+      expandedRows.has(id) ? expandedRows.delete(id) : expandedRows.add(id);
+      renderOutsourcerView(o.id);
+    });
+  });
+  $$('.edit-tx-btn').forEach(b=> b.addEventListener('click', (e)=>{ e.stopPropagation(); openTxModal(o.id, b.dataset.tx); }));
+  $$('.add-rcpt-btn').forEach(b=> b.addEventListener('click', (e)=>{ e.stopPropagation(); openRcptModal(b.dataset.tx, b.dataset.balSuit, b.dataset.balTaka); }));
+  $$('.del-tx-btn').forEach(b=> b.addEventListener('click', async (e)=>{
+    e.stopPropagation();
+    if(!confirm('Delete this challan and its receipts?')) return;
+    try{ await apiPost('deleteTransaction', {id:b.dataset.tx}); toast('Challan deleted'); await loadData(); }
+    catch(err){ toast(err.message, true); }
+  }));
+  $$('.del-rcpt-btn').forEach(b=> b.addEventListener('click', async (e)=>{
+    e.stopPropagation();
+    if(!confirm('Remove this receipt entry?')) return;
+    try{ await apiPost('deleteReceipt', {id:b.dataset.rcpt}); toast('Receipt removed'); await loadData(); }
+    catch(err){ toast(err.message, true); }
+  }));
+}
+
+/* ---------------------- CSV export ---------------------- */
+function exportTxToCSV(items, filename){
+  const rows = [['Outsourcer','Date sent','Challan','Item','Suit sent','Taka sent','Suit recd','Taka recd','Suit balance','Taka balance','Status','Last receipt']];
+  items.forEach(x=>{
+    rows.push([outsourcerName(x.tx.outsourcerId), x.tx.dateSent, x.tx.challanNo, x.tx.item,
+      x.tx.suitSent||0, x.tx.takaSent||0, x.d.suitRecd, x.d.takaRecd, x.d.suitBal, x.d.takaBal,
+      x.d.status, x.d.lastReceiptDate||'']);
+  });
+  const csv = rows.map(r=> r.map(v=> '"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------------------- Modals: settings ---------------------- */
+function openSettings(){
+  $('#setBusinessName').value = SETTINGS.businessName;
+  $('#setApiUrl').value = SETTINGS.apiUrl;
+  $('#setPin').value = SETTINGS.pin;
+  $('#settingsOverlay').hidden = false;
+}
+function bindSettingsLink(){ const l = $('#openSettingsLink'); if(l) l.addEventListener('click', openSettings); }
+$('#settingsCancel').addEventListener('click', ()=> $('#settingsOverlay').hidden = true);
+$('#settingsSave').addEventListener('click', async ()=>{
+  SETTINGS.businessName = $('#setBusinessName').value.trim() || 'Fabric Outsourcing Ledger';
+  SETTINGS.apiUrl = $('#setApiUrl').value.trim();
+  SETTINGS.pin = $('#setPin').value.trim();
+  localStorage.setItem(LS_KEYS.name, SETTINGS.businessName);
+  localStorage.setItem(LS_KEYS.apiUrl, SETTINGS.apiUrl);
+  localStorage.setItem(LS_KEYS.pin, SETTINGS.pin);
+  $('#brandName').textContent = SETTINGS.businessName;
+  $('#settingsOverlay').hidden = true;
+  await loadData(true);
+});
+
+/* ---------------------- Modals: outsourcer ---------------------- */
+function openOutsourcerModal(){
+  $('#newOutName').value=''; $('#newOutContact').value='';
+  $('#outsourcerOverlay').hidden = false;
+}
+$('#outsourcerCancel').addEventListener('click', ()=> $('#outsourcerOverlay').hidden = true);
+$('#outsourcerSave').addEventListener('click', async ()=>{
+  const name = $('#newOutName').value.trim();
+  if(!name){ toast('Enter a name', true); return; }
+  try{
+    const r = await apiPost('addOutsourcer', {name, contact:$('#newOutContact').value.trim()});
+    $('#outsourcerOverlay').hidden = true;
+    toast('Outsourcer added');
+    await loadData();
+    activeView = r.id; renderAll();
+  }catch(e){ toast(e.message, true); }
+});
+
+/* ---------------------- Modals: transaction ---------------------- */
+function openTxModal(outsourcerId, txId){
+  $('#txId').value = txId || '';
+  $('#txModalTitle').textContent = txId ? 'Edit challan' : 'Send fabric for printing';
+  if(txId){
+    const tx = DB.transactions.find(t=>t.id===txId);
+    $('#txDateSent').value = tx.dateSent ? String(tx.dateSent).slice(0,10) : todayISO();
+    $('#txChallanNo').value = tx.challanNo||'';
+    $('#txItem').value = tx.item||'';
+    $('#txSuitSent').value = tx.suitSent||0;
+    $('#txTakaSent').value = tx.takaSent||0;
+  }else{
+    $('#txDateSent').value = todayISO();
+    $('#txChallanNo').value=''; $('#txItem').value=''; $('#txSuitSent').value=0; $('#txTakaSent').value=0;
+  }
+  $('#txOverlay').dataset.outsourcer = outsourcerId;
+  $('#txOverlay').hidden = false;
+}
+$('#txCancel').addEventListener('click', ()=> $('#txOverlay').hidden = true);
+$('#txSave').addEventListener('click', async ()=>{
+  const id = $('#txId').value;
+  const payload = {
+    outsourcerId: $('#txOverlay').dataset.outsourcer,
+    dateSent: $('#txDateSent').value,
+    challanNo: $('#txChallanNo').value.trim(),
+    item: $('#txItem').value.trim(),
+    suitSent: Number($('#txSuitSent').value||0),
+    takaSent: Number($('#txTakaSent').value||0)
+  };
+  if(!payload.dateSent){ toast('Pick the date sent', true); return; }
+  try{
+    if(id){ payload.id = id; await apiPost('updateTransaction', payload); toast('Challan updated'); }
+    else{ await apiPost('addTransaction', payload); toast('Challan recorded'); }
+    $('#txOverlay').hidden = true;
+    await loadData();
+  }catch(e){ toast(e.message, true); }
+});
+
+/* ---------------------- Modals: receipt ---------------------- */
+function openRcptModal(txId, balSuit, balTaka){
+  $('#rcptTxId').value = txId;
+  $('#rcptDate').value = todayISO();
+  $('#rcptBillNo').value=''; $('#rcptSuit').value=0; $('#rcptTaka').value=0; $('#rcptRemarks').value='';
+  $('#rcptOutstandingNote').textContent = 'Outstanding before this entry — Suit: '+balSuit+', Taka: '+balTaka;
+  $('#rcptOverlay').hidden = false;
+}
+$('#rcptCancel').addEventListener('click', ()=> $('#rcptOverlay').hidden = true);
+$('#rcptSave').addEventListener('click', async ()=>{
+  const payload = {
+    transactionId: $('#rcptTxId').value,
+    dateRecd: $('#rcptDate').value,
+    billNo: $('#rcptBillNo').value.trim(),
+    suitRecd: Number($('#rcptSuit').value||0),
+    takaRecd: Number($('#rcptTaka').value||0),
+    remarks: $('#rcptRemarks').value.trim()
+  };
+  if(!payload.dateRecd){ toast('Pick the date received', true); return; }
+  if(payload.suitRecd===0 && payload.takaRecd===0){ toast('Enter a quantity received', true); return; }
+  try{
+    await apiPost('addReceipt', payload);
+    toast('Receipt recorded');
+    $('#rcptOverlay').hidden = true;
+    await loadData();
+  }catch(e){ toast(e.message, true); }
+});
+
+/* ---------------------- Util ---------------------- */
+function escapeHtml(s){
+  return String(s??'').replace(/[&<>"']/g, c=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ---------------------- Render dispatch ---------------------- */
+function renderAll(){
+  $('#brandName').textContent = SETTINGS.businessName;
+  renderTabs();
+  if(activeView==='dashboard') renderDashboard();
+  else renderOutsourcerView(activeView);
+}
+
+/* ---------------------- Init ---------------------- */
+(function init(){
+  $('#brandName').textContent = SETTINGS.businessName;
+  bindSettingsLink();
+  // click outside a modal, or press Escape, to close it
+  $$('.overlay').forEach(ov=> ov.addEventListener('click', (e)=>{ if(e.target===ov) ov.hidden = true; }));
+  document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') $$('.overlay').forEach(ov=> ov.hidden = true); });
+  loadData(true);
+  // periodic light refresh so multiple staff stay roughly in sync
+  setInterval(()=> { if(SETTINGS.apiUrl) loadData(false); }, 60000);
+})();
+</script>
+</body>
+</html>
